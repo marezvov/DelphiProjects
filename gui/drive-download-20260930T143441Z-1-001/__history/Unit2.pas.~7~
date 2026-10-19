@@ -1,0 +1,175 @@
+﻿unit Unit2;
+
+interface
+
+uses
+  Winapi.Windows, Winapi.Messages, System.SysUtils, System.Variants,
+  System.Classes, Vcl.Graphics, Vcl.Controls, Vcl.Forms, Vcl.Dialogs,
+  Vcl.StdCtrls, Vcl.ExtCtrls, Vcl.ComCtrls, Vcl.Buttons;
+
+type
+  TForm2 = class(TForm)
+    re1: TRichEdit;
+    btnFormat: TButton;
+    btnLoadFile: TButton;
+    OpenDialog1: TOpenDialog;
+    otf1: TOpenDialog;
+    btn2: TButton;
+    fd1: TFontDialog;
+    procedure FormCreate(Sender: TObject);
+    procedure FormActivate(Sender: TObject);
+    procedure FormDeactivate(Sender: TObject);
+    procedure FormShow(Sender: TObject);
+    procedure FormHide(Sender: TObject);
+    procedure FormClose(Sender: TObject; var Action: TCloseAction);
+    procedure FormDestroy(Sender: TObject);
+    procedure FormResize(Sender: TObject);
+    procedure btnLoadFileClick(Sender: TObject);
+    procedure btnFormatClick(Sender: TObject);
+    procedure btn2Click(Sender: TObject);
+    procedure HighlightKeywords;
+    procedure re1Click(Sender: TObject);
+  private
+    { Private declarations }
+  public
+    { Public declarations }
+  end;
+
+var
+  Form2: TForm2;
+  s2: string;
+
+implementation
+
+uses
+  Unit1;
+
+{$R *.dfm}
+
+procedure TForm2.FormCreate(Sender: TObject);
+begin
+  if Assigned(Form1) and Assigned(Form1.Memo2) then
+    Form1.Memo2.Lines.Append(#13#10 + s2 + #13#10 + 'Событие onCreate формы2');
+end;
+
+procedure TForm2.FormActivate(Sender: TObject);
+begin
+  if Assigned(Form1) and Assigned(Form1.Memo2) then
+    Form1.Memo2.Lines.Append(#13#10 + 'События onactivate form2');
+end;
+
+procedure TForm2.FormDeactivate(Sender: TObject);
+begin
+  if Assigned(Form1) and Assigned(Form1.Memo2) then
+    Form1.Memo2.Lines.Append(#13#10 + 'События ondeactivate form2');
+end;
+
+procedure TForm2.FormShow(Sender: TObject);
+begin
+  if Assigned(Form1) and Assigned(Form1.Memo2) then
+    Form1.Memo2.Lines.Append(#13#10 + 'События onshow form2');
+end;
+
+procedure TForm2.FormHide(Sender: TObject);
+begin
+  if Assigned(Form1) and Assigned(Form1.Memo2) then
+    Form1.Memo2.Lines.Append(#13#10 + 'События onhide form2');
+end;
+
+procedure TForm2.FormClose(Sender: TObject; var Action: TCloseAction);
+begin
+  if Assigned(Form1) and Assigned(Form1.Memo2) then
+    Form1.Memo2.Lines.Append(#13#10 + 'События onclose form2');
+end;
+
+procedure TForm2.FormDestroy(Sender: TObject);
+begin
+  // При разрушении формы
+end;
+
+procedure TForm2.FormResize(Sender: TObject);
+begin
+  if Assigned(Form1) and Assigned(Form1.Memo2) then
+    Form1.Memo2.Lines.Append(#13#10 + 'События onresize form2');
+end;
+
+procedure TForm2.HighlightKeywords;
+const
+  Keywords: array[0..3] of string = ('program', 'uses', 'begin', 'end');
+var
+  i, posFound: Integer;
+begin
+  re1.Lines.BeginUpdate;
+  try
+    for i := Low(Keywords) to High(Keywords) do
+    begin
+      posFound := re1.FindText(Keywords[i], 0, Length(re1.Text), [stWholeWord]);
+      while posFound <> -1 do
+      begin
+        re1.SelStart := posFound;
+        re1.SelLength := Length(Keywords[i]);
+        re1.SelAttributes.Color := clBlue;
+        re1.SelAttributes.Style := [fsBold];
+        posFound := re1.FindText(Keywords[i], posFound + Length(Keywords[i]), Length(re1.Text) - (posFound + Length(Keywords[i])), [stWholeWord]);
+      end;
+    end;
+    re1.SelStart := 0;
+    re1.SelLength := 0;
+  finally
+    re1.Lines.EndUpdate;
+  end;
+end;
+
+procedure TForm2.btnLoadFileClick(Sender: TObject);
+begin
+  re1.SelAttributes.Assign(re1.DefAttributes); //1
+  if OpenDialog1.Execute then
+  begin
+    re1.Lines.LoadFromFile(OpenDialog1.FileName);
+    HighlightKeywords;
+  end;
+end;
+
+procedure TForm2.btnFormatClick(Sender: TObject);
+begin
+  // Способ 1 (построчное присваивание):
+  {
+  if FD1.Execute then
+    with re1.SelAttributes do
+    begin
+      Color := fd1.Font.Color;
+      name := fd1.Font.Name;
+      size := fd1.Font.Size;
+      style := fd1.Font.Style;
+    end;
+  }
+
+  // Способ 2 (через Assign):
+  if FD1.Execute then   //2
+    re1.SelAttributes.Assign(fd1.Font);
+
+  re1.SetFocus;
+end;
+
+procedure TForm2.btn2Click(Sender: TObject);
+begin
+  if otf1.Execute then
+  begin
+    re1.Lines.LoadFromFile(otf1.FileName);
+    HighlightKeywords;
+  end;
+end;
+
+procedure TForm2.re1Click(Sender: TObject);
+begin
+     re1.Paragraph.Alignment := TAlignment(random(3));
+  if re1.Paragraph.Alignment = taCenter then
+    re1.Paragraph.Alignment := taRightJustify
+  else
+    re1.Paragraph.Alignment := taCenter;
+end;
+
+initialization
+  s2 := 'Инициализация Unit2';
+
+end.
