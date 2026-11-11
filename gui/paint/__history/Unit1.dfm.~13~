@@ -1,0 +1,108 @@
+object Form1: TForm1
+  Left = 0
+  Top = 0
+  Caption = #1043#1088#1072#1092#1080#1082#1072' '#1074' Delphi  (VCL)'
+  ClientHeight = 450
+  ClientWidth = 650
+  Color = clCream
+  Font.Charset = DEFAULT_CHARSET
+  Font.Color = clWindowText
+  Font.Height = -12
+  Font.Name = 'Segoe UI'
+  Font.Style = []
+  OnCreate = FormCreate
+  OnMouseDown = FormMouseDown
+  OnMouseMove = FormMouseMove
+  OnMouseUp = FormMouseUp
+  TextHeight = 15
+  object lbl2: TLabel
+    Left = 160
+    Top = 15
+    Width = 51
+    Height = 17
+    Caption = 'X=0 Y=0'
+    Font.Charset = DEFAULT_CHARSET
+    Font.Color = clWindowText
+    Font.Height = -13
+    Font.Name = 'Segoe UI'
+    Font.Style = []
+    ParentFont = False
+  end
+  object Panel1: TPanel
+    Left = 0
+    Top = 0
+    Width = 140
+    Height = 450
+    Align = alLeft
+    BevelOuter = bvNone
+    TabOrder = 0
+    ExplicitHeight = 418
+    object Label1: TLabel
+      Left = 0
+      Top = 0
+      Width = 140
+      Height = 21
+      Align = alTop
+      Alignment = taCenter
+      Caption = #1059#1087#1088#1072#1074#1083#1077#1085#1080#1077
+      Font.Charset = DEFAULT_CHARSET
+      Font.Color = clWindowText
+      Font.Height = -16
+      Font.Name = 'Segoe UI'
+      Font.Style = [fsBold]
+      ParentFont = False
+      Layout = tlCenter
+      ExplicitWidth = 96
+    end
+    object lbl3: TLabel
+      Left = 10
+      Top = 135
+      Width = 120
+      Height = 40
+      AutoSize = False
+      Font.Charset = DEFAULT_CHARSET
+      Font.Color = clWindowText
+      Font.Height = -11
+      Font.Name = 'Segoe UI'
+      Font.Style = []
+      ParentFont = False
+      WordWrap = True
+    end
+    object cmb1: TComboBox
+      Left = 10
+      Top = 40
+      Width = 120
+      Height = 23
+      Font.Charset = DEFAULT_CHARSET
+      Font.Color = clWindowText
+      Font.Height = -12
+      Font.Name = 'Segoe UI'
+      Font.Style = []
+      ParentFont = False
+      TabOrder = 0
+      Items.Strings = (
+        'Pixels'
+        'Lines'
+        'Polyline'
+        'rectangle'
+        'ellipse'
+        'freehand'
+        'shapes')
+    end
+    object btn1: TButton
+      Left = 10
+      Top = 85
+      Width = 120
+      Height = 32
+      Caption = 'Clear'
+      Font.Charset = DEFAULT_CHARSET
+      Font.Color = clWindowText
+      Font.Height = -12
+      Font.Name = 'Segoe UI'
+      Font.Style = []
+      ParentFont = False
+      TabOrder = 1
+      OnClick = btn1Click
+    end
+  end
+end

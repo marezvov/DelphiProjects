@@ -1,0 +1,611 @@
+unit Unit1;
+
+interface
+
+uses
+  Winapi.Windows, Winapi.Messages, System.SysUtils, System.Variants, System.Classes,
+  Vcl.Graphics, Vcl.Controls, Vcl.Forms, Vcl.Dialogs, Vcl.StdCtrls, Vcl.ExtCtrls,
+  System.Math, System.Types;
+
+type
+  TForm1 = class(TForm)
+    Panel1: TPanel;
+    Label1: TLabel;
+    cmb1: TComboBox;
+    btn1: TButton;
+    btnStart: TButton;
+    btnStop: TButton;
+    lbl2: TLabel;
+    lbl3: TLabel;
+    Shape1: TShape;
+    Shape2: TShape;
+    Shape3: TShape;
+    procedure FormCreate(Sender: TObject);
+    procedure FormClose(Sender: TObject; var Action: TCloseAction);
+    procedure FormResize(Sender: TObject);
+    procedure btn1Click(Sender: TObject);
+    procedure btnStartClick(Sender: TObject);
+    procedure btnStopClick(Sender: TObject);
+    procedure FormMouseMove(Sender: TObject; Shift: TShiftState; X, Y: Integer);
+    procedure FormMouseDown(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
+    procedure FormMouseUp(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
+    procedure FormKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
+    procedure cmb1MouseEnter(Sender: TObject);
+    procedure cmb1Change(Sender: TObject);
+  private
+    cl: TColor;
+    Points: TArray<TPoint>;
+    LastPolyline: TArray<TPoint>;
+    PolylineFinished: Boolean;
+    rect, rect1: TRect;
+    FRunning: Boolean;
+    StartX, StartY: Integer;
+    IsDrawingShape: Boolean;
+    CurrentShape: TShape;
+    procedure ResetHiddenShapes;
+    procedure ShapeMouseDown(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
+    procedure ShapeMouseMove(Sender: TObject; Shift: TShiftState; X, Y: Integer);
+    procedure ShapeMouseUp(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
+  public
+    { Public declarations }
+  end;
+
+var
+  Form1: TForm1;
+  act: Boolean;
+
+implementation
+
+{$R *.dfm}
+
+procedure TForm1.ResetHiddenShapes;
+begin
+  if Assigned(Shape1) then
+  begin
+    Shape1.SetBounds(40, 168, 65, 65);
+    Shape1.Shape := stRectangle;
+    Shape1.Brush.Color := clWhite;
+    Shape1.Brush.Style := bsSolid;
+    Shape1.Pen.Color := clBlack;
+    Shape1.Pen.Width := 1;
+    Shape1.SendToBack;
+  end;
+  if Assigned(Shape2) then
+  begin
+    Shape2.SetBounds(40, 248, 65, 65);
+    Shape2.Shape := stEllipse;
+    Shape2.Brush.Color := clWhite;
+    Shape2.Brush.Style := bsSolid;
+    Shape2.Pen.Color := clBlack;
+    Shape2.Pen.Width := 1;
+    Shape2.SendToBack;
+  end;
+  if Assigned(Shape3) then
+  begin
+    Shape3.SetBounds(40, 328, 65, 65);
+    Shape3.Shape := stCircle;
+    Shape3.Brush.Color := clWhite;
+    Shape3.Brush.Style := bsSolid;
+    Shape3.Pen.Color := clBlack;
+    Shape3.Pen.Width := 1;
+    Shape3.SendToBack;
+  end;
+end;
+
+procedure TForm1.ShapeMouseDown(Sender: TObject; Button: TMouseButton;
+  Shift: TShiftState; X, Y: Integer);
+var
+  P: TPoint;
+begin
+  if Sender is TControl then
+  begin
+    P := TControl(Sender).ClientToScreen(Point(X, Y));
+    P := ScreenToClient(P);
+    FormMouseDown(Sender, Button, Shift, P.X, P.Y);
+  end;
+end;
+
+procedure TForm1.ShapeMouseMove(Sender: TObject; Shift: TShiftState; X, Y: Integer);
+var
+  P: TPoint;
+begin
+  if Sender is TControl then
+  begin
+    P := TControl(Sender).ClientToScreen(Point(X, Y));
+    P := ScreenToClient(P);
+    FormMouseMove(Sender, Shift, P.X, P.Y);
+  end;
+end;
+
+procedure TForm1.ShapeMouseUp(Sender: TObject; Button: TMouseButton;
+  Shift: TShiftState; X, Y: Integer);
+var
+  P: TPoint;
+begin
+  if Sender is TControl then
+  begin
+    P := TControl(Sender).ClientToScreen(Point(X, Y));
+    P := ScreenToClient(P);
+    FormMouseUp(Sender, Button, Shift, P.X, P.Y);
+  end;
+end;
+
+procedure TForm1.FormCreate(Sender: TObject);
+begin
+  KeyPreview := True;
+  DoubleBuffered := True;
+  cmb1.ItemIndex := 0;
+  cmb1.ShowHint := True;
+  cl := clRed;
+  PolylineFinished := False;
+  FRunning := False;
+
+  rect.Left := Panel1.Width;
+  rect.Top := 0;
+  rect.Right := ClientWidth;
+  rect.Bottom := ClientHeight;
+  lbl2.Caption := 'Ширина=' + (ClientWidth - Panel1.Width).ToString + #13#10
+                + 'Высота=' + ClientHeight.ToString;
+  cmb1.SelLength := 0;
+
+  Shape1.OnMouseDown := ShapeMouseDown;
+  Shape1.OnMouseMove := ShapeMouseMove;
+  Shape1.OnMouseUp := ShapeMouseUp;
+
+  Shape2.OnMouseDown := ShapeMouseDown;
+  Shape2.OnMouseMove := ShapeMouseMove;
+  Shape2.OnMouseUp := ShapeMouseUp;
+
+  Shape3.OnMouseDown := ShapeMouseDown;
+  Shape3.OnMouseMove := ShapeMouseMove;
+  Shape3.OnMouseUp := ShapeMouseUp;
+
+  ResetHiddenShapes;
+end;
+
+procedure TForm1.FormClose(Sender: TObject; var Action: TCloseAction);
+begin
+  FRunning := False;
+  Form1.Canvas.Pen.Mode := pmCopy;
+end;
+
+procedure TForm1.FormResize(Sender: TObject);
+begin
+  rect.Left := Panel1.Width;
+  rect.Top := 0;
+  rect.Right := ClientWidth;
+  rect.Bottom := ClientHeight;
+  lbl2.Caption := 'Ширина=' + (ClientWidth - Panel1.Width).ToString + #13#10
+                + 'Высота=' + ClientHeight.ToString;
+end;
+
+// Подсказки при наведении на выпадающий список
+procedure TForm1.cmb1MouseEnter(Sender: TObject);
+begin
+  case cmb1.ItemIndex of
+    0: cmb1.Hint := 'Выполняйте Left, Right или Middle Click' + sLineBreak
+                  + 'в нужных точках холста (10x10)';
+
+    1: cmb1.Hint := 'Нажмите кнопку мыши в начале линии и' + sLineBreak
+                  + 'отпустите в конце. Зажмите Ctrl для ломаной линии';
+
+    2: cmb1.Hint := 'Кликните точки полилинии (последняя: Ctrl + Click).' + sLineBreak
+                  + 'После завершения: стрелки сдвигают копию на dx,' + sLineBreak
+                  + 'или нажмите "Пуск" для циклической анимации (XOR)';
+
+    3: cmb1.Hint := 'Рисование прямоугольников (зажмите и тяните).' + sLineBreak
+                  + 'Удерживайте Alt для сплошной заливки';
+
+    4: cmb1.Hint := 'Рисование штрихованного эллипса' + sLineBreak
+                  + '(зелёный контур, красная диагональная штриховка)';
+
+    5: cmb1.Hint := 'Свободное рисование (Freehand).' + sLineBreak
+                  + 'Нажмите кнопку и ведите курсор';
+
+    6: cmb1.Hint := 'Рисование фигур (Shapes):' + sLineBreak
+                  + 'Влево-вверх: эллипс, влево-вниз: окружность,' + sLineBreak
+                  + 'Вправо-вверх: прямоугольник';
+  else
+    cmb1.Hint := 'Выберите инструмент для рисования';
+  end;
+end;
+
+// Обновление подсказки сразу при смене пункта
+procedure TForm1.cmb1Change(Sender: TObject);
+begin
+  if FRunning then
+    btnStopClick(Sender);
+  cmb1MouseEnter(Sender);
+end;
+
+// Очистка холста
+procedure TForm1.btn1Click(Sender: TObject);
+begin
+  FRunning := False;
+  Form1.Canvas.Pen.Mode := pmCopy;
+  btnStart.Caption := 'Пуск';
+
+  rect.Left := Panel1.Width;
+  rect.Top := 0;
+  rect.Right := ClientWidth;
+  rect.Bottom := ClientHeight;
+
+  Form1.Canvas.Brush.Style := bsSolid;
+  Form1.Canvas.Brush.Color := clCream;
+  Form1.Canvas.FillRect(rect);
+  lbl3.Caption := '';
+  Points := nil;
+  LastPolyline := nil;
+  PolylineFinished := False;
+  ResetHiddenShapes;
+end;
+
+// Кнопка Пуск (циклическая анимация со сдвигом на dx и затиранием через XOR)
+procedure TForm1.btnStartClick(Sender: TObject);
+var
+  dx: Integer;
+  i: Integer;
+  MinX, MaxX: Integer;
+begin
+  if FRunning then
+  begin
+    FRunning := False;
+    Form1.Canvas.Pen.Mode := pmCopy;
+    btnStart.Caption := 'Пуск';
+    Exit;
+  end;
+
+  if Length(Points) < 2 then
+  begin
+    if Length(LastPolyline) >= 2 then
+      Points := Copy(LastPolyline)
+    else
+    begin
+      SetLength(Points, 4);
+      Points[0] := Point(Panel1.Width + 30, 100);
+      Points[1] := Point(Panel1.Width + 80, 160);
+      Points[2] := Point(Panel1.Width + 140, 80);
+      Points[3] := Point(Panel1.Width + 190, 140);
+    end;
+  end;
+
+  rect.Left := Panel1.Width;
+  rect.Top := 0;
+  rect.Right := ClientWidth;
+  rect.Bottom := ClientHeight;
+
+  // Очищаем область один раз перед началом анимации
+  Form1.Canvas.Brush.Style := bsSolid;
+  Form1.Canvas.Brush.Color := clCream;
+  Form1.Canvas.FillRect(rect);
+
+  // Настраиваем перо в режим XOR (pmXor)
+  Form1.Canvas.Pen.Color := cl;
+  Form1.Canvas.Pen.Width := 4;
+  Form1.Canvas.Pen.Mode := pmXor;
+
+  // Рисуем начальную полилинию в режиме XOR
+  Form1.Canvas.Polyline(Points);
+
+  dx := 5;
+  FRunning := True;
+  btnStart.Caption := 'Стоп';
+
+  while FRunning do
+  begin
+    MinX := Points[0].X;
+    MaxX := Points[0].X;
+    for i := 1 to High(Points) do
+    begin
+      if Points[i].X < MinX then MinX := Points[i].X;
+      if Points[i].X > MaxX then MaxX := Points[i].X;
+    end;
+
+    if (dx > 0) and (MaxX + dx + 10 >= rect.Right) then
+      dx := -dx
+    else if (dx < 0) and (MinX + dx <= rect.Left) then
+      dx := -dx;
+
+    // 1. ЗАТИРАНИЕ: повторное рисование той же линии в режиме pmXor стирает её
+    Form1.Canvas.Polyline(Points);
+
+    // 2. Смещение координат на dx
+    for i := 0 to High(Points) do
+      Points[i].X := Points[i].X + dx;
+
+    // 3. РИСОВАНИЕ: рисуем полилинию на новой позиции в режиме pmXor
+    Form1.Canvas.Polyline(Points);
+
+    LastPolyline := Copy(Points);
+
+    lbl3.Caption := 'Анимация (XOR): dx=' + dx.ToString;
+
+    Sleep(20);
+    Application.ProcessMessages;
+  end;
+
+  // Восстанавливаем обычный режим пера
+  Form1.Canvas.Pen.Mode := pmCopy;
+  btnStart.Caption := 'Пуск';
+end;
+
+// Кнопка Стоп
+procedure TForm1.btnStopClick(Sender: TObject);
+begin
+  FRunning := False;
+  Form1.Canvas.Pen.Mode := pmCopy;
+  btnStart.Caption := 'Пуск';
+  lbl3.Caption := 'Анимация остановлена';
+end;
+
+// Движение мыши
+procedure TForm1.FormMouseMove(Sender: TObject; Shift: TShiftState; X, Y: Integer);
+var
+  TargetShape: TShape;
+  L, T, W, H, Side: Integer;
+begin
+  lbl2.Caption := 'X=' + X.ToString + ' Y=' + Y.ToString;
+
+  if (cmb1.ItemIndex = 1) and (ssCtrl in Shift) then
+  begin
+    Form1.Canvas.LineTo(X, Y);
+    lbl3.Caption := 'Xt=' + X.ToString + ' Yt=' + Y.ToString;
+  end;
+  if ((cmb1.ItemIndex = 5) and act) then
+  begin
+    Form1.Canvas.LineTo(X, Y);
+    lbl3.Caption := 'Xt=' + X.ToString + ' Yt=' + Y.ToString;
+  end;
+
+  if (cmb1.ItemIndex = 6) and IsDrawingShape then
+  begin
+    if (X = StartX) and (Y = StartY) then Exit;
+
+    // Определение типа фигуры по направлению движения мышки:
+    // Влево-вверх: эллипс
+    // Влево-вниз: окружность
+    // Вправо-вверх (и вправо): прямоугольник
+    if (X < StartX) and (Y < StartY) then
+    begin
+      TargetShape := Shape2;
+      TargetShape.Shape := stEllipse;
+    end
+    else if (X < StartX) and (Y >= StartY) then
+    begin
+      TargetShape := Shape3;
+      TargetShape.Shape := stCircle;
+    end
+    else
+    begin
+      TargetShape := Shape1;
+      TargetShape.Shape := stRectangle;
+    end;
+
+    // Если во время движения направление сменилось - возвращаем предыдущую фигуру под панель
+    if (CurrentShape <> nil) and (CurrentShape <> TargetShape) then
+    begin
+      CurrentShape.Left := 40;
+      CurrentShape.SendToBack;
+    end;
+
+    CurrentShape := TargetShape;
+    CurrentShape.Brush.Color := cl;
+    CurrentShape.Brush.Style := bsSolid;
+    CurrentShape.Pen.Color := cl;
+    CurrentShape.Pen.Width := 2;
+
+    if CurrentShape.Shape = stCircle then
+    begin
+      Side := Max(Abs(X - StartX), Abs(Y - StartY));
+      if Side < 1 then Side := 1;
+      L := StartX - Side;
+      T := StartY;
+      W := Side;
+      H := Side;
+    end
+    else
+    begin
+      L := Min(StartX, X);
+      T := Min(StartY, Y);
+      W := Abs(X - StartX);
+      H := Abs(Y - StartY);
+      if W < 1 then W := 1;
+      if H < 1 then H := 1;
+    end;
+
+    CurrentShape.SetBounds(L, T, W, H);
+    CurrentShape.BringToFront;
+    lbl3.Caption := 'X=' + X.ToString + ' Y=' + Y.ToString;
+  end;
+end;
+
+procedure TForm1.FormMouseDown(Sender: TObject; Button: TMouseButton;
+  Shift: TShiftState; X, Y: Integer);
+var
+  i, j, k: Byte;
+  p: TPoint;
+begin
+  lbl2.Caption := 'X=' + X.ToString + ' Y=' + Y.ToString;
+
+  // 1. Точное определение цвета по нажатой кнопке
+  case Button of
+    mbLeft:   cl := clRed;
+    mbRight:  cl := clBlue;
+    mbMiddle: cl := $FFFF00;
+  end;
+
+  // Точки 10х10 для Pixels и Polyline
+  if cmb1.ItemIndex in [0, 2] then
+  begin
+    k := 10;
+    Form1.Canvas.Pen.Color := cl;
+    for i := 0 to k - 1 do
+      for j := 0 to k - 1 do
+        Form1.Canvas.Pixels[X + i, Y + j] := cl;
+  end;
+
+  // Начало отрезка для Lines
+  if ((cmb1.ItemIndex = 1) or (cmb1.ItemIndex = 5)) then
+  begin
+    Form1.Canvas.MoveTo(X, Y);
+    Form1.Canvas.Pen.Width := 3;
+    Form1.Canvas.Pen.Color := cl;
+    lbl3.Caption := 'Xs=' + X.ToString + ' Ys=' + Y.ToString;
+    act := not(act);
+  end;
+
+  // Фиксация стартовой координаты
+  if cmb1.ItemIndex in [2, 3, 4] then
+  begin
+    p.X := X;
+    p.Y := Y;
+    rect1.Left := X;
+    rect1.Top := Y;
+    if (cmb1.ItemIndex = 2) and PolylineFinished then
+    begin
+      Points := nil;
+      PolylineFinished := False;
+    end;
+    Points := Points + [p];
+  end;
+
+  // Режим shapes (индекс 6)
+  if cmb1.ItemIndex = 6 then
+  begin
+    if X >= Panel1.Width then
+    begin
+      StartX := X;
+      StartY := Y;
+      IsDrawingShape := True;
+      CurrentShape := nil;
+      lbl3.Caption := 'Xs=' + X.ToString + ' Ys=' + Y.ToString;
+    end;
+  end;
+end;
+
+procedure TForm1.FormMouseUp(Sender: TObject; Button: TMouseButton;
+  Shift: TShiftState; X, Y: Integer);
+var
+  p: TPoint;
+begin
+  if cmb1.ItemIndex = 1 then
+  begin
+    Form1.Canvas.LineTo(X, Y);
+    lbl3.Caption := lbl3.Caption + #13#10 + 'Xe=' + X.ToString + ' Ye=' + Y.ToString;
+  end;
+
+  if (cmb1.ItemIndex = 2) and (ssCtrl in Shift) then
+  begin
+    p.X := X;
+    p.Y := Y;
+    Points := Points + [p];
+    Form1.Canvas.Pen.Color := cl;
+    Form1.Canvas.Pen.Width := 4;
+    Form1.Canvas.Polyline(Points);
+    LastPolyline := Copy(Points);
+    PolylineFinished := True;
+    lbl3.Caption := 'Полилиния завершена.' + sLineBreak + 'Нажмите "Пуск" или используйте стрелки';
+  end;
+
+  // Прямоугольник (с заливкой по Alt)
+  if cmb1.ItemIndex = 3 then
+  begin
+    rect1.Right := X;
+    rect1.Bottom := Y;
+    Form1.Canvas.Pen.Color := cl;
+    Form1.Canvas.Pen.Width := 2;
+
+    if ssAlt in Shift then
+    begin
+      Form1.Canvas.Brush.Style := bsSolid;
+      Form1.Canvas.Brush.Color := cl;
+    end
+    else
+      Form1.Canvas.Brush.Style := bsClear;
+
+    Form1.Canvas.Rectangle(rect1);
+  end;
+
+  // Эллипс с изменяемым цветом
+  if cmb1.ItemIndex = 4 then
+    with Form1 do
+    begin
+      rect1.Right := X;
+      rect1.Bottom := Y;
+      Canvas.Brush.Color := cl;          // Цвет выбранной кнопки мыши
+      Canvas.Brush.Style := bsDiagCross;
+      Canvas.Pen.Color := cl;            // Цвет выбранной кнопки мыши
+      Canvas.Pen.Width := 5;
+      Canvas.Ellipse(rect1);
+    end;
+
+  if cmb1.ItemIndex = 6 then
+  begin
+    if IsDrawingShape then
+    begin
+      IsDrawingShape := False;
+      if CurrentShape <> nil then
+      begin
+        lbl3.Caption := lbl3.Caption + #13#10 + 'Xe=' + X.ToString + ' Ye=' + Y.ToString;
+        CurrentShape := nil;
+      end;
+    end;
+  end;
+end;
+
+procedure TForm1.FormKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
+const
+  DX: Integer = 20;
+var
+  StepX, StepY: Integer;
+  i, ix, iy: Integer;
+  NewPoints: TArray<TPoint>;
+begin
+  if (cmb1.ItemIndex = 2) and PolylineFinished and (Length(LastPolyline) > 1) then
+  begin
+    StepX := 0;
+    StepY := 0;
+
+    case Key of
+      VK_LEFT, Ord('A'):
+        StepX := -DX;
+      VK_RIGHT, Ord('D'), Ord('X'), VK_SPACE:
+        StepX := DX;
+      VK_UP, Ord('W'):
+        StepY := -DX;
+      VK_DOWN, Ord('S'):
+        StepY := DX;
+    else
+      Exit;
+    end;
+
+    // Сдвиг на константу dx (и dy при нажатии вверх/вниз)
+    SetLength(NewPoints, Length(LastPolyline));
+    for i := 0 to High(LastPolyline) do
+    begin
+      NewPoints[i].X := LastPolyline[i].X + StepX;
+      NewPoints[i].Y := LastPolyline[i].Y + StepY;
+    end;
+
+    // Предыдущую версию оставляем на холсте (Canvas не очищается)
+    // Рисуем новую сдвинутую копию полилинии
+    Form1.Canvas.Pen.Color := cl;
+    Form1.Canvas.Pen.Width := 4;
+    Form1.Canvas.Polyline(NewPoints);
+
+    // Рисуем маркеры вершин 10х10
+    for i := 0 to High(NewPoints) do
+      for ix := 0 to 9 do
+        for iy := 0 to 9 do
+          Form1.Canvas.Pixels[NewPoints[i].X + ix, NewPoints[i].Y + iy] := cl;
+
+    // Запоминаем текущую сдвинутую полилинию, чтобы следующий сдвиг продолжался от неё
+    LastPolyline := NewPoints;
+    Points := Copy(NewPoints);
+
+    lbl3.Caption := 'Сдвиг на dx: ' + StepX.ToString + ', dy: ' + StepY.ToString;
+    Key := 0;
+  end;
+end;
+
+end.

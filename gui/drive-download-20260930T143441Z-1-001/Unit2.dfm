@@ -10,7 +10,9 @@ object Form2: TForm2
   Font.Height = -12
   Font.Name = 'Segoe UI'
   Font.Style = []
+  KeyPreview = True
   OnActivate = FormActivate
+  OnKeyDown = FormKeyDown
   OnClose = FormClose
   OnCreate = FormCreate
   OnDestroy = FormDestroy
@@ -19,9 +21,16 @@ object Form2: TForm2
   OnResize = FormResize
   OnShow = FormShow
   TextHeight = 15
+  object lblTabCount: TLabel
+    Left = 16
+    Top = 220
+    Width = 61
+    Height = 15
+    Caption = 'Tabs count:'
+  end
   object lblTab: TLabel
     Left = 16
-    Top = 224
+    Top = 268
     Width = 52
     Height = 15
     Caption = 'Tab (size):'
@@ -40,8 +49,11 @@ object Form2: TForm2
     ParentFont = False
     ScrollBars = ssBoth
     TabOrder = 0
+    WantTabs = True
     OnClick = re1Click
     OnDblClick = rE1DblClick
+    OnKeyDown = re1KeyDown
+    OnKeyPress = re1KeyPress
     ExplicitLeft = 264
     ExplicitHeight = 409
   end
@@ -59,7 +71,7 @@ object Form2: TForm2
     Top = 64
     Width = 90
     Height = 25
-    Caption = 'format'
+    Caption = '&format'
     TabOrder = 2
     OnClick = btnFormatClick
   end
@@ -90,24 +102,33 @@ object Form2: TForm2
     TabOrder = 5
     OnClick = btnRandomMatrixClick
   end
-  object edtTabStep: TEdit
+  object ed2: TEdit
     Left = 16
-    Top = 244
+    Top = 238
     Width = 50
     Height = 23
     TabOrder = 6
-    Text = '50'
-    OnKeyPress = edtTabStepKeyPress
-    OnKeyUp = edtTabStepKeyUp
+    Text = '5'
+    OnKeyDown = ed2KeyDown
   end
-  object btnTab: TButton
+  object ed_tab: TEdit
+    Left = 16
+    Top = 286
+    Width = 50
+    Height = 23
+    TabOrder = 7
+    Text = '50'
+    OnKeyDown = ed_tabKeyDown
+    OnKeyPress = edtTabStepKeyPress
+  end
+  object btn3: TButton
     Left = 72
-    Top = 243
+    Top = 285
     Width = 54
     Height = 25
     Caption = 'tab'
-    TabOrder = 7
-    OnClick = btnTabClick
+    TabOrder = 8
+    OnClick = btn3Click
   end
   object OpenDialog1: TOpenDialog
     Left = 144

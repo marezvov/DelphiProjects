@@ -20,9 +20,11 @@ type
     fd1: TFontDialog;
     btnLoadMatrix: TButton;
     btnRandomMatrix: TButton;
+    lblTabCount: TLabel;
+    ed2: TEdit;
     lblTab: TLabel;
-    edtTabStep: TEdit;
-    btnTab: TButton;
+    ed_tab: TEdit;
+    btn3: TButton;
     procedure FormCreate(Sender: TObject);
     procedure FormActivate(Sender: TObject);
     procedure FormDeactivate(Sender: TObject);
@@ -31,6 +33,8 @@ type
     procedure FormClose(Sender: TObject; var Action: TCloseAction);
     procedure FormDestroy(Sender: TObject);
     procedure FormResize(Sender: TObject);
+    procedure FormKeyDown(Sender: TObject; var Key: Word;
+      Shift: TShiftState);
     procedure btnLoadFileClick(Sender: TObject);
     procedure btnFormatClick(Sender: TObject);
     procedure btn2Click(Sender: TObject);
@@ -39,12 +43,16 @@ type
     procedure rE1DblClick(Sender: TObject);
     procedure btnLoadMatrixClick(Sender: TObject);
     procedure btnRandomMatrixClick(Sender: TObject);
-    procedure btnTabClick(Sender: TObject);
+    procedure btn3Click(Sender: TObject);
     procedure PrintMatrix(const ATitle: string; const M: TMatrix);
     function LoadMatrixFromFile(const AFileName: string): TMatrix;
     procedure edtTabStepKeyPress(Sender: TObject; var Key: Char);
-    procedure edtTabStepKeyUp(Sender: TObject; var Key: Word;
+    procedure ed_tabKeyDown(Sender: TObject; var Key: Word;
       Shift: TShiftState);
+    procedure ed2KeyDown(Sender: TObject; var Key: Word;
+      Shift: TShiftState);
+    procedure re1KeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
+    procedure re1KeyPress(Sender: TObject; var Key: Char);
   private
     { Private declarations }
   public
@@ -107,6 +115,13 @@ procedure TForm2.FormResize(Sender: TObject);
 begin
   if Assigned(Form1) and Assigned(Form1.Memo2) then
     Form1.Memo2.Lines.Append(#13#10 + 'События onresize form2');
+end;
+
+procedure TForm2.FormKeyDown(Sender: TObject; var Key: Word;
+  Shift: TShiftState);
+begin
+  if (key = ord('Q')) and (ssCtrl in Shift) then
+    Application.Terminate;
 end;
 
 procedure TForm2.HighlightKeywords;
@@ -178,7 +193,7 @@ end;
 
 procedure TForm2.re1Click(Sender: TObject);
 begin
-     re1.Paragraph.Alignment := TAlignment(random(3));
+//     re1.Paragraph.Alignment := TAlignment(random(3));
 //  if re1.Paragraph.Alignment = taCenter then
 //    re1.Paragraph.Alignment := taRightJustify
 //  else
@@ -232,24 +247,15 @@ begin
   end;
 end;
 
-procedure TForm2.btnTabClick(Sender: TObject);
-var
-  tabSize, j: Integer;
+procedure TForm2.btn3Click(Sender: TObject);
+var i: int32;
+    t: int32;
 begin
-  re1.WantTabs := True;
-
-  // Считываем размер отступа табуляции в пикселях из поля (по умолчанию 50)
-  if not TryStrToInt(Trim(edtTabStep.Text), tabSize) or (tabSize <= 0) then
-    tabSize := 50;
-
-  // Задаем позиции табуляторов для текущего параграфа/строки
-  re1.Paragraph.TabCount := 10;
-  for j := 0 to re1.Paragraph.TabCount - 1 do
-    re1.Paragraph.tab[j] := tabSize * (j + 1);
-
-  // Вставляем символ табуляции #9 в позицию курсора
-  re1.SelText := #9;
-  re1.SetFocus;
+  re1.Paragraph.TabCount := StrToInt(ed2.Text);
+  t := StrToInt(ed_tab.Text);
+  if re1.Paragraph.Tab[0] = t then Exit;
+  for i := 0 to re1.Paragraph.TabCount - 1 do
+    re1.Paragraph.Tab[i] := t * (i + 1);
 end;
 
 procedure TForm2.edtTabStepKeyPress(Sender: TObject; var Key: Char);
@@ -258,10 +264,34 @@ if not (key in ['0'..'9', #8, #10, #13]) then
   key := #0;
 end;
 
-procedure TForm2.edtTabStepKeyUp(Sender: TObject; var Key: Word;
+procedure TForm2.ed_tabKeyDown(Sender: TObject; var Key: Word;
   Shift: TShiftState);
 begin
+  if key = VK_RETURN then begin
+    btn3.Click;
+  //  key:=0;
+    re1.SetFocus;
+  end;
+end;
 
+procedure TForm2.ed2KeyDown(Sender: TObject; var Key: Word;
+  Shift: TShiftState);
+begin
+  if key = VK_RETURN then begin
+    ed_tab.SetFocus;
+  end;
+end;
+
+procedure TForm2.re1KeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
+begin
+  if (key = ord('F')) and (ssCtrl in Shift) then
+    re1.SelAttributes.Assign(fd1.Font);
+end;
+
+procedure TForm2.re1KeyPress(Sender: TObject; var Key: Char);
+begin
+  if (Key = #10) or (Key = #9) then
+    re1.SelLength := 0;
 end;
 
 // Вывод матрицы через табуляторы RichEdit (WantTabs, Paragraph.TabCount, Paragraph.tab[j] и #9)
