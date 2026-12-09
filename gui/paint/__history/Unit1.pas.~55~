@@ -16,6 +16,7 @@ type
     btnStart: TButton;
     btnXor: TButton;
     btnImage: TButton;
+    btnMoveImage: TButton;
     btnStop: TButton;
     lbl2: TLabel;
     lbl3: TLabel;
@@ -23,6 +24,8 @@ type
     Shape2: TShape;
     Shape3: TShape;
     im1: TImage;
+    im2: TImage;
+    Timer1: TTimer;
     procedure FormCreate(Sender: TObject);
     procedure FormClose(Sender: TObject; var Action: TCloseAction);
     procedure FormResize(Sender: TObject);
@@ -30,6 +33,7 @@ type
     procedure btnStartClick(Sender: TObject);
     procedure btnXorClick(Sender: TObject);
     procedure btnImageClick(Sender: TObject);
+    procedure btnMoveImageClick(Sender: TObject);
     procedure btnStopClick(Sender: TObject);
     procedure FormMouseMove(Sender: TObject; Shift: TShiftState; X, Y: Integer);
     procedure FormMouseDown(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
@@ -37,6 +41,7 @@ type
     procedure FormKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
     procedure cmb1MouseEnter(Sender: TObject);
     procedure cmb1Change(Sender: TObject);
+    procedure Timer1Timer(Sender: TObject);
   private
     cl: TColor;
     Points: TArray<TPoint>;
@@ -135,7 +140,12 @@ begin
   end;
 end;
 
-procedure TForm1.FormCreate(Sender: TObject);
+pprocedure TForm1.Timer1Timer(Sender: TObject);
+begin
+
+end;
+
+rocedure TForm1.FormCreate(Sender: TObject);
 begin
   KeyPreview := True;
   DoubleBuffered := True;
@@ -154,12 +164,16 @@ begin
                 + 'Высота=' + ClientHeight.ToString;
   cmb1.SelLength := 0;
 
+  // Настройка TImage на всё поле (изначально скрыт в другом слое)
   im1.Left := Panel1.Width;
   im1.Top := 0;
   im1.Width := ClientWidth - Panel1.Width;
   im1.Height := ClientHeight;
   im1.Visible := False;
   im1.Picture.Bitmap.SetSize(im1.Width, im1.Height);
+
+  // Настройка движущейся картинки im2 (изначально скрыта)
+  im2.Visible := False;
 
   Shape1.OnMouseDown := ShapeMouseDown;
   Shape1.OnMouseMove := ShapeMouseMove;
@@ -202,6 +216,7 @@ begin
                 + 'Высота=' + ClientHeight.ToString;
 end;
 
+// Подсказки при наведении на выпадающий список
 procedure TForm1.cmb1MouseEnter(Sender: TObject);
 begin
   case cmb1.ItemIndex of
@@ -232,6 +247,7 @@ begin
   end;
 end;
 
+// Обновление подсказки сразу при смене пункта
 procedure TForm1.cmb1Change(Sender: TObject);
 begin
   if FRunning then
@@ -239,6 +255,7 @@ begin
   cmb1MouseEnter(Sender);
 end;
 
+// Очистка холста
 procedure TForm1.btn1Click(Sender: TObject);
 begin
   btnStopClick(Sender);
@@ -260,6 +277,7 @@ begin
   ResetHiddenShapes;
 end;
 
+// 1. Метод: Закрашивание (Canvas с FillRect)
 procedure TForm1.btnStartClick(Sender: TObject);
 var
   dx: Integer;
@@ -273,6 +291,7 @@ begin
   end;
 
   im1.Visible := False;
+  im2.Visible := False;
 
   if Length(Points) < 2 then
   begin
@@ -324,6 +343,7 @@ begin
     for i := 0 to High(Points) do
       Points[i].X := Points[i].X + dx;
 
+    // Затирание через FillRect всего холста
     Form1.Canvas.Brush.Style := bsSolid;
     Form1.Canvas.Brush.Color := clCream;
     Form1.Canvas.FillRect(rect);
@@ -340,6 +360,7 @@ begin
   btnStart.Caption := 'Пуск (Закраска)';
 end;
 
+// 2. Метод: XOR (Canvas с режимом пера pmXor)
 procedure TForm1.btnXorClick(Sender: TObject);
 var
   dx: Integer;
@@ -353,6 +374,7 @@ begin
   end;
 
   im1.Visible := False;
+  im2.Visible := False;
 
   if Length(Points) < 2 then
   begin
@@ -373,15 +395,18 @@ begin
   rect.Right := ClientWidth;
   rect.Bottom := ClientHeight;
 
+  // Очищаем холст один раз перед стартом
   Form1.Canvas.Pen.Mode := pmCopy;
   Form1.Canvas.Brush.Style := bsSolid;
   Form1.Canvas.Brush.Color := clCream;
   Form1.Canvas.FillRect(rect);
 
+  // Настраиваем режим pmXor
   Form1.Canvas.Pen.Color := cl;
   Form1.Canvas.Pen.Width := 4;
-  Form1.Canvas.Pen.Mode := pmnotXor;
+  Form1.Canvas.Pen.Mode := pmXor;
 
+  // Рисуем начальную полилинию в режиме pmXor
   Form1.Canvas.Polyline(Points);
 
   dx := 5;
@@ -403,11 +428,14 @@ begin
     else if (dx < 0) and (MinX + dx <= rect.Left + 5) then
       dx := -dx;
 
+    // ЗАТИРАНИЕ: повторный вызов pmXor стирает линию
     Form1.Canvas.Polyline(Points);
 
+    // Смещение координат на dx
     for i := 0 to High(Points) do
       Points[i].X := Points[i].X + dx;
 
+    // РИСОВАНИЕ: вызов pmXor рисует линию в новых координатах
     Form1.Canvas.Polyline(Points);
 
     LastPolyline := Copy(Points);
@@ -421,6 +449,7 @@ begin
   btnXor.Caption := 'Пуск (XOR)';
 end;
 
+// 3. Метод: TImage слой (анимация полилинии внутри TImage)
 procedure TForm1.btnImageClick(Sender: TObject);
 var
   dx: Integer;
@@ -435,6 +464,9 @@ begin
     Exit;
   end;
 
+  im2.Visible := False;
+
+  // Источник точек для полилинии
   if Length(Points) >= 2 then
     SourcePoints := Copy(Points)
   else if Length(LastPolyline) >= 2 then
@@ -442,6 +474,7 @@ begin
   else
     SourcePoints := nil;
 
+  // Переносим точки в систему координат im1
   if Length(SourcePoints) >= 2 then
   begin
     SetLength(ImPoints, Length(SourcePoints));
@@ -450,12 +483,22 @@ begin
       ImPoints[i].X := SourcePoints[i].X - Panel1.Width;
       ImPoints[i].Y := SourcePoints[i].Y;
     end;
+  end
+  else
+  begin
+    SetLength(ImPoints, 4);
+    ImPoints[0] := Point(30, im1.Height div 2);
+    ImPoints[1] := Point(80, (im1.Height div 2) - 80);
+    ImPoints[2] := Point(140, (im1.Height div 2) + 60);
+    ImPoints[3] := Point(200, im1.Height div 2);
   end;
 
+  // Делаем TImage видимым из другого слоя и выводим на передний план
   im1.Visible := True;
   im1.BringToFront;
   im1.Picture.Bitmap.SetSize(im1.Width, im1.Height);
 
+  // Очищаем im1 и рисуем начальное положение
   im1.Canvas.Brush.Style := bsSolid;
   im1.Canvas.Brush.Color := clCream;
   im1.Canvas.FillRect(im1.ClientRect);
@@ -478,6 +521,7 @@ begin
       if ImPoints[i].X > MaxX then MaxX := ImPoints[i].X;
     end;
 
+    // Отскок от краев im1: движение по иксу вправо-влево
     if (dx > 0) and (MaxX + dx >= im1.Width - 10) then
       dx := -dx
     else if (dx < 0) and (MinX + dx <= 10) then
@@ -486,6 +530,7 @@ begin
     for i := 0 to High(ImPoints) do
       ImPoints[i].X := ImPoints[i].X + dx;
 
+    // Плавная перерисовка в буфере TImage без мерцания
     im1.Canvas.Brush.Style := bsSolid;
     im1.Canvas.Brush.Color := clCream;
     im1.Canvas.FillRect(im1.ClientRect);
@@ -500,6 +545,7 @@ begin
     Application.ProcessMessages;
   end;
 
+  // При остановке синхронизируем координаты с холстом формы
   SetLength(Points, Length(ImPoints));
   for i := 0 to High(ImPoints) do
   begin
@@ -516,10 +562,152 @@ begin
   Form1.Canvas.Pen.Width := 4;
   Form1.Canvas.Polyline(Points);
 
+  // Скрываем слой TImage обратно
   im1.Visible := False;
   btnImage.Caption := 'Пуск (Image)';
 end;
 
+// 4. Метод: Движение самой картинки TImage с точками
+procedure TForm1.btnMoveImageClick(Sender: TObject);
+var
+  dx: Integer;
+  i, ix, iy: Integer;
+  MinX, MaxX, MinY, MaxY: Integer;
+  BoxW, BoxH: Integer;
+  LocalPoints: TArray<TPoint>;
+  SourcePoints: TArray<TPoint>;
+begin
+  if FRunning then
+  begin
+    btnStopClick(Sender);
+    Exit;
+  end;
+
+  im1.Visible := False;
+
+  // Источник точек для полилинии
+  if Length(Points) >= 2 then
+    SourcePoints := Copy(Points)
+  else if Length(LastPolyline) >= 2 then
+    SourcePoints := Copy(LastPolyline)
+  else
+    SourcePoints := nil;
+
+  if Length(SourcePoints) >= 2 then
+  begin
+    MinX := SourcePoints[0].X;
+    MaxX := SourcePoints[0].X;
+    MinY := SourcePoints[0].Y;
+    MaxY := SourcePoints[0].Y;
+    for i := 1 to High(SourcePoints) do
+    begin
+      if SourcePoints[i].X < MinX then MinX := SourcePoints[i].X;
+      if SourcePoints[i].X > MaxX then MaxX := SourcePoints[i].X;
+      if SourcePoints[i].Y < MinY then MinY := SourcePoints[i].Y;
+      if SourcePoints[i].Y > MaxY then MaxY := SourcePoints[i].Y;
+    end;
+
+    BoxW := MaxX - MinX + 30;
+    BoxH := MaxY - MinY + 30;
+    if BoxW < 60 then BoxW := 60;
+    if BoxH < 60 then BoxH := 60;
+
+    SetLength(LocalPoints, Length(SourcePoints));
+    for i := 0 to High(SourcePoints) do
+    begin
+      LocalPoints[i].X := SourcePoints[i].X - MinX + 15;
+      LocalPoints[i].Y := SourcePoints[i].Y - MinY + 15;
+    end;
+
+    im2.SetBounds(MinX - 15, MinY - 15, BoxW, BoxH);
+  end
+  else
+  begin
+    // Образец полилинии, если пользователь ещё ничего не нарисовал
+    BoxW := 220;
+    BoxH := 120;
+    im2.SetBounds(Panel1.Width + 40, (ClientHeight - BoxH) div 2, BoxW, BoxH);
+
+    SetLength(LocalPoints, 4);
+    LocalPoints[0] := Point(20, 60);
+    LocalPoints[1] := Point(70, 20);
+    LocalPoints[2] := Point(140, 90);
+    LocalPoints[3] := Point(200, 50);
+  end;
+
+  // Настройка битмапа картинки im2
+  im2.Picture.Bitmap.SetSize(im2.Width, im2.Height);
+  im2.Canvas.Brush.Style := bsSolid;
+  im2.Canvas.Brush.Color := clCream;
+  im2.Canvas.FillRect(im2.ClientRect);
+
+  // Рисуем полилинию внутри самой картинки im2
+  im2.Canvas.Pen.Color := cl;
+  im2.Canvas.Pen.Width := 4;
+  im2.Canvas.Polyline(LocalPoints);
+
+  // Рисуем маркеры точек 10х10 внутри картинки im2
+  for i := 0 to High(LocalPoints) do
+    for ix := 0 to 9 do
+      for iy := 0 to 9 do
+        im2.Canvas.Pixels[LocalPoints[i].X + ix, LocalPoints[i].Y + iy] := cl;
+
+  // Очищаем фоновый холст формы под картинкой
+  Form1.Canvas.Brush.Style := bsSolid;
+  Form1.Canvas.Brush.Color := clCream;
+  Form1.Canvas.FillRect(rect);
+
+  // Делаем саму картинку видимой и выводим на передний план
+  im2.Visible := True;
+  im2.BringToFront;
+
+  dx := 5;
+  FRunning := True;
+  btnMoveImage.Caption := 'Стоп (Move)';
+
+  while FRunning do
+  begin
+    // Отскок от правого и левого края рабочей области формы
+    if (dx > 0) and (im2.Left + im2.Width + dx >= rect.Right - 5) then
+      dx := -dx
+    else if (dx < 0) and (im2.Left + dx <= rect.Left + 5) then
+      dx := -dx;
+
+    // Двигаем саму картинку с точками по оси X!
+    im2.Left := im2.Left + dx;
+
+    lbl3.Caption := 'Движение Image: X=' + im2.Left.ToString;
+
+    Sleep(20);
+    Application.ProcessMessages;
+  end;
+
+  // При остановке сохраняем новые координаты вершин на холст формы
+  SetLength(Points, Length(LocalPoints));
+  for i := 0 to High(LocalPoints) do
+  begin
+    Points[i].X := im2.Left + LocalPoints[i].X;
+    Points[i].Y := im2.Top + LocalPoints[i].Y;
+  end;
+  LastPolyline := Copy(Points);
+
+  // Отрисовываем финальное состояние на холсте формы
+  Form1.Canvas.Brush.Style := bsSolid;
+  Form1.Canvas.Brush.Color := clCream;
+  Form1.Canvas.FillRect(rect);
+  Form1.Canvas.Pen.Color := cl;
+  Form1.Canvas.Pen.Width := 4;
+  Form1.Canvas.Polyline(Points);
+  for i := 0 to High(Points) do
+    for ix := 0 to 9 do
+      for iy := 0 to 9 do
+        Form1.Canvas.Pixels[Points[i].X + ix, Points[i].Y + iy] := cl;
+
+  im2.Visible := False;
+  btnMoveImage.Caption := 'Движение Image';
+end;
+
+// Кнопка Стоп (останавливает любой активный метод)
 procedure TForm1.btnStopClick(Sender: TObject);
 begin
   FRunning := False;
@@ -527,10 +715,13 @@ begin
   btnStart.Caption := 'Пуск (Закраска)';
   btnXor.Caption := 'Пуск (XOR)';
   btnImage.Caption := 'Пуск (Image)';
+  btnMoveImage.Caption := 'Движение Image';
   im1.Visible := False;
+  im2.Visible := False;
   lbl3.Caption := 'Анимация остановлена';
 end;
 
+// Движение мыши
 procedure TForm1.FormMouseMove(Sender: TObject; Shift: TShiftState; X, Y: Integer);
 var
   TargetShape: TShape;
@@ -553,6 +744,10 @@ begin
   begin
     if (X = StartX) and (Y = StartY) then Exit;
 
+    // Определение типа фигуры по направлению движения мышки:
+    // Влево-вверх: эллипс
+    // Влево-вниз: окружность
+    // Вправо-вверх (и вправо): прямоугольник
     if (X < StartX) and (Y < StartY) then
     begin
       TargetShape := Shape2;
@@ -569,6 +764,7 @@ begin
       TargetShape.Shape := stRectangle;
     end;
 
+    // Если во время движения направление сменилось - возвращаем предыдущую фигуру под панель
     if (CurrentShape <> nil) and (CurrentShape <> TargetShape) then
     begin
       CurrentShape.Left := 40;
@@ -794,5 +990,8 @@ begin
     Key := 0;
   end;
 end;
+
+
+
 
 end.

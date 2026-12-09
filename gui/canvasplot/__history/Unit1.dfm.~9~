@@ -1,0 +1,146 @@
+object Form1: TForm1
+  Left = 0
+  Top = 0
+  Caption = #1043#1088#1072#1092#1080#1082' '#1092#1091#1085#1082#1094#1080#1080
+  ClientHeight = 441
+  ClientWidth = 624
+  Color = clCream
+  Constraints.MaxHeight = 800
+  Constraints.MaxWidth = 1400
+  Constraints.MinHeight = 300
+  Constraints.MinWidth = 400
+  Font.Charset = DEFAULT_CHARSET
+  Font.Color = clWindowText
+  Font.Height = -12
+  Font.Name = 'Segoe UI'
+  Font.Style = []
+  OnCreate = FormCreate
+  OnPaint = FormPaint
+  OnResize = FormResize
+  TextHeight = 15
+  object Panel1: TPanel
+    Left = 439
+    Top = 0
+    Width = 185
+    Height = 441
+    Align = alRight
+    Alignment = taLeftJustify
+    BorderWidth = 1
+    BorderStyle = bsSingle
+    Caption = #1055#1072#1085#1077#1083#1100' '#1091#1087#1088#1072#1074#1083#1077#1085#1080#1103
+    Color = clCream
+    ParentBackground = False
+    TabOrder = 0
+    VerticalAlignment = taAlignTop
+    ExplicitTop = 8
+    object lblColor: TLabel
+      Left = 24
+      Top = 64
+      Width = 87
+      Height = 15
+      Caption = #1062#1074#1077#1090' '#1087#1077#1088#1072' (hex):'
+    end
+    object lblX1: TLabel
+      Left = 24
+      Top = 116
+      Width = 16
+      Height = 15
+      Caption = 'X1:'
+    end
+    object lblX2: TLabel
+      Left = 104
+      Top = 116
+      Width = 16
+      Height = 15
+      Caption = 'X2:'
+    end
+    object lblY1: TLabel
+      Left = 24
+      Top = 164
+      Width = 16
+      Height = 15
+      Caption = 'Y1:'
+    end
+    object lblY2: TLabel
+      Left = 104
+      Top = 164
+      Width = 16
+      Height = 15
+      Caption = 'Y2:'
+    end
+    object edtColor: TEdit
+      Left = 24
+      Top = 83
+      Width = 145
+      Height = 23
+      TabOrder = 0
+      Text = '$000000'
+    end
+    object edtX1: TEdit
+      Left = 24
+      Top = 135
+      Width = 65
+      Height = 23
+      TabOrder = 1
+      Text = '-10'
+    end
+    object edtX2: TEdit
+      Left = 104
+      Top = 135
+      Width = 65
+      Height = 23
+      TabOrder = 2
+      Text = '10'
+    end
+    object edtY1: TEdit
+      Left = 24
+      Top = 183
+      Width = 65
+      Height = 23
+      TabOrder = 3
+      Text = '-10'
+    end
+    object edtY2: TEdit
+      Left = 104
+      Top = 183
+      Width = 65
+      Height = 23
+      TabOrder = 4
+      Text = '10'
+    end
+    object btn1: TButton
+      Left = 56
+      Top = 224
+      Width = 75
+      Height = 25
+      Caption = #1055#1086#1089#1090#1088#1086#1080#1090#1100
+      TabOrder = 5
+      OnClick = btn1Click
+    end
+    object btnclear: TButton
+      Left = 56
+      Top = 256
+      Width = 75
+      Height = 25
+      Caption = 'clear'
+      TabOrder = 6
+      OnClick = btnclearClick
+    end
+    object cmbTypeFunction: TComboBox
+      Left = 24
+      Top = 32
+      Width = 145
+      Height = 23
+      TabOrder = 7
+      Text = #1042#1080#1076' '#1092#1091#1085#1082#1094#1080#1080
+      Items.Strings = (
+        #1087#1072#1088#1072#1073#1086#1083#1072
+        'sin(x)'
+        'cos(x)'
+        'tg(x)'
+        'ln(x)'
+        'e**x'
+        'sin(x)/x')
+    end
+  end
+end

@@ -16,6 +16,7 @@ type
     btnStart: TButton;
     btnXor: TButton;
     btnImage: TButton;
+    btnMoveImage: TButton;
     btnStop: TButton;
     lbl2: TLabel;
     lbl3: TLabel;
@@ -23,6 +24,8 @@ type
     Shape2: TShape;
     Shape3: TShape;
     im1: TImage;
+    im2: TImage;
+    Timer1: TTimer;
     procedure FormCreate(Sender: TObject);
     procedure FormClose(Sender: TObject; var Action: TCloseAction);
     procedure FormResize(Sender: TObject);
@@ -30,6 +33,7 @@ type
     procedure btnStartClick(Sender: TObject);
     procedure btnXorClick(Sender: TObject);
     procedure btnImageClick(Sender: TObject);
+    procedure btnMoveImageClick(Sender: TObject);
     procedure btnStopClick(Sender: TObject);
     procedure FormMouseMove(Sender: TObject; Shift: TShiftState; X, Y: Integer);
     procedure FormMouseDown(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
@@ -162,6 +166,9 @@ begin
   im1.Visible := False;
   im1.Picture.Bitmap.SetSize(im1.Width, im1.Height);
 
+  // Настройка движущейся картинки im2 (изначально скрыта)
+  im2.Visible := False;
+
   Shape1.OnMouseDown := ShapeMouseDown;
   Shape1.OnMouseMove := ShapeMouseMove;
   Shape1.OnMouseUp := ShapeMouseUp;
@@ -278,6 +285,7 @@ begin
   end;
 
   im1.Visible := False;
+  im2.Visible := False;
 
   if Length(Points) < 2 then
   begin
@@ -360,6 +368,7 @@ begin
   end;
 
   im1.Visible := False;
+  im2.Visible := False;
 
   if Length(Points) < 2 then
   begin
@@ -389,7 +398,7 @@ begin
   // Настраиваем режим pmXor
   Form1.Canvas.Pen.Color := cl;
   Form1.Canvas.Pen.Width := 4;
-  Form1.Canvas.Pen.Mode := pmnotXor;
+  Form1.Canvas.Pen.Mode := pmXor;
 
   // Рисуем начальную полилинию в режиме pmXor
   Form1.Canvas.Polyline(Points);
@@ -434,7 +443,7 @@ begin
   btnXor.Caption := 'Пуск (XOR)';
 end;
 
-// 3. Метод: TImage (анимация через видимый слой TImage)
+// 3. Метод: TImage слой (анимация полилинии внутри TImage)
 procedure TForm1.btnImageClick(Sender: TObject);
 var
   dx: Integer;
@@ -448,6 +457,8 @@ begin
     btnStopClick(Sender);
     Exit;
   end;
+
+  im2.Visible := False;
 
   // Источник точек для полилинии
   if Length(Points) >= 2 then
@@ -550,6 +561,146 @@ begin
   btnImage.Caption := 'Пуск (Image)';
 end;
 
+// 4. Метод: Движение самой картинки TImage с точками
+procedure TForm1.btnMoveImageClick(Sender: TObject);
+var
+  dx: Integer;
+  i, ix, iy: Integer;
+  MinX, MaxX, MinY, MaxY: Integer;
+  BoxW, BoxH: Integer;
+  LocalPoints: TArray<TPoint>;
+  SourcePoints: TArray<TPoint>;
+begin
+  if FRunning then
+  begin
+    btnStopClick(Sender);
+    Exit;
+  end;
+
+  im1.Visible := False;
+
+  // Источник точек для полилинии
+  if Length(Points) >= 2 then
+    SourcePoints := Copy(Points)
+  else if Length(LastPolyline) >= 2 then
+    SourcePoints := Copy(LastPolyline)
+  else
+    SourcePoints := nil;
+
+  if Length(SourcePoints) >= 2 then
+  begin
+    MinX := SourcePoints[0].X;
+    MaxX := SourcePoints[0].X;
+    MinY := SourcePoints[0].Y;
+    MaxY := SourcePoints[0].Y;
+    for i := 1 to High(SourcePoints) do
+    begin
+      if SourcePoints[i].X < MinX then MinX := SourcePoints[i].X;
+      if SourcePoints[i].X > MaxX then MaxX := SourcePoints[i].X;
+      if SourcePoints[i].Y < MinY then MinY := SourcePoints[i].Y;
+      if SourcePoints[i].Y > MaxY then MaxY := SourcePoints[i].Y;
+    end;
+
+    BoxW := MaxX - MinX + 30;
+    BoxH := MaxY - MinY + 30;
+    if BoxW < 60 then BoxW := 60;
+    if BoxH < 60 then BoxH := 60;
+
+    SetLength(LocalPoints, Length(SourcePoints));
+    for i := 0 to High(SourcePoints) do
+    begin
+      LocalPoints[i].X := SourcePoints[i].X - MinX + 15;
+      LocalPoints[i].Y := SourcePoints[i].Y - MinY + 15;
+    end;
+
+    im2.SetBounds(MinX - 15, MinY - 15, BoxW, BoxH);
+  end
+  else
+  begin
+    // Образец полилинии, если пользователь ещё ничего не нарисовал
+    BoxW := 220;
+    BoxH := 120;
+    im2.SetBounds(Panel1.Width + 40, (ClientHeight - BoxH) div 2, BoxW, BoxH);
+
+    SetLength(LocalPoints, 4);
+    LocalPoints[0] := Point(20, 60);
+    LocalPoints[1] := Point(70, 20);
+    LocalPoints[2] := Point(140, 90);
+    LocalPoints[3] := Point(200, 50);
+  end;
+
+  // Настройка битмапа картинки im2
+  im2.Picture.Bitmap.SetSize(im2.Width, im2.Height);
+  im2.Canvas.Brush.Style := bsSolid;
+  im2.Canvas.Brush.Color := clCream;
+  im2.Canvas.FillRect(im2.ClientRect);
+
+  // Рисуем полилинию внутри самой картинки im2
+  im2.Canvas.Pen.Color := cl;
+  im2.Canvas.Pen.Width := 4;
+  im2.Canvas.Polyline(LocalPoints);
+
+  // Рисуем маркеры точек 10х10 внутри картинки im2
+  for i := 0 to High(LocalPoints) do
+    for ix := 0 to 9 do
+      for iy := 0 to 9 do
+        im2.Canvas.Pixels[LocalPoints[i].X + ix, LocalPoints[i].Y + iy] := cl;
+
+  // Очищаем фоновый холст формы под картинкой
+  Form1.Canvas.Brush.Style := bsSolid;
+  Form1.Canvas.Brush.Color := clCream;
+  Form1.Canvas.FillRect(rect);
+
+  // Делаем саму картинку видимой и выводим на передний план
+  im2.Visible := True;
+  im2.BringToFront;
+
+  dx := 5;
+  FRunning := True;
+  btnMoveImage.Caption := 'Стоп (Move)';
+
+  while FRunning do
+  begin
+    // Отскок от правого и левого края рабочей области формы
+    if (dx > 0) and (im2.Left + im2.Width + dx >= rect.Right - 5) then
+      dx := -dx
+    else if (dx < 0) and (im2.Left + dx <= rect.Left + 5) then
+      dx := -dx;
+
+    // Двигаем саму картинку с точками по оси X!
+    im2.Left := im2.Left + dx;
+
+    lbl3.Caption := 'Движение Image: X=' + im2.Left.ToString;
+
+    Sleep(20);
+    Application.ProcessMessages;
+  end;
+
+  // При остановке сохраняем новые координаты вершин на холст формы
+  SetLength(Points, Length(LocalPoints));
+  for i := 0 to High(LocalPoints) do
+  begin
+    Points[i].X := im2.Left + LocalPoints[i].X;
+    Points[i].Y := im2.Top + LocalPoints[i].Y;
+  end;
+  LastPolyline := Copy(Points);
+
+  // Отрисовываем финальное состояние на холсте формы
+  Form1.Canvas.Brush.Style := bsSolid;
+  Form1.Canvas.Brush.Color := clCream;
+  Form1.Canvas.FillRect(rect);
+  Form1.Canvas.Pen.Color := cl;
+  Form1.Canvas.Pen.Width := 4;
+  Form1.Canvas.Polyline(Points);
+  for i := 0 to High(Points) do
+    for ix := 0 to 9 do
+      for iy := 0 to 9 do
+        Form1.Canvas.Pixels[Points[i].X + ix, Points[i].Y + iy] := cl;
+
+  im2.Visible := False;
+  btnMoveImage.Caption := 'Движение Image';
+end;
+
 // Кнопка Стоп (останавливает любой активный метод)
 procedure TForm1.btnStopClick(Sender: TObject);
 begin
@@ -558,7 +709,9 @@ begin
   btnStart.Caption := 'Пуск (Закраска)';
   btnXor.Caption := 'Пуск (XOR)';
   btnImage.Caption := 'Пуск (Image)';
+  btnMoveImage.Caption := 'Движение Image';
   im1.Visible := False;
+  im2.Visible := False;
   lbl3.Caption := 'Анимация остановлена';
 end;
 
@@ -831,5 +984,8 @@ begin
     Key := 0;
   end;
 end;
+
+
+
 
 end.

@@ -25,6 +25,8 @@ type
     Shape3: TShape;
     im1: TImage;
     im2: TImage;
+    Timer1: TTimer;
+    btnTimer: TButton;
     procedure FormCreate(Sender: TObject);
     procedure FormClose(Sender: TObject; var Action: TCloseAction);
     procedure FormResize(Sender: TObject);
@@ -38,8 +40,11 @@ type
     procedure FormMouseDown(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
     procedure FormMouseUp(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
     procedure FormKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
+    procedure FormKeyPress(Sender: TObject; var Key: Char);
     procedure cmb1MouseEnter(Sender: TObject);
     procedure cmb1Change(Sender: TObject);
+    procedure Timer1Timer(Sender: TObject);
+    procedure btnTimerClick(Sender: TObject);
   private
     cl: TColor;
     Points: TArray<TPoint>;
@@ -138,6 +143,62 @@ begin
   end;
 end;
 
+procedure TForm1.Timer1Timer(Sender: TObject);
+var
+  dx, i, ix, iy: Integer;
+  MinX, MaxX: Integer;
+begin
+  if Length(Points) < 2 then Exit;
+
+  dx := 10;
+
+  MinX := Points[0].X;
+  MaxX := Points[0].X;
+  for i := 1 to High(Points) do
+  begin
+    if Points[i].X < MinX then MinX := Points[i].X;
+    if Points[i].X > MaxX then MaxX := Points[i].X;
+  end;
+
+  // Направление движения по Timer1.Tag (0 = вправо, 1 = влево)
+  if Timer1.Tag = 0 then
+  begin
+    if MaxX + dx >= rect.Right - 5 then
+      Timer1.Tag := 1;
+  end
+  else
+  begin
+    if MinX - dx <= rect.Left + 5 then
+      Timer1.Tag := 0;
+  end;
+
+  // Смещение координат на dx
+  for i := 0 to High(Points) do
+    if Timer1.Tag = 0 then
+      Points[i].X := Points[i].X + dx
+    else
+      Points[i].X := Points[i].X - dx;
+
+  // Очистка и перерисовка (в том же режиме, как у нас)
+  Form1.Canvas.Pen.Mode := pmCopy;
+  Form1.Canvas.Brush.Style := bsSolid;
+  Form1.Canvas.Brush.Color := clCream;
+  Form1.Canvas.FillRect(rect);
+
+  Form1.Canvas.Pen.Color := cl;
+  Form1.Canvas.Pen.Width := 4;
+  Form1.Canvas.Polyline(Points);
+
+  // Маркеры точек вершин 10х10
+  for i := 0 to High(Points) do
+    for ix := 0 to 9 do
+      for iy := 0 to 9 do
+        Form1.Canvas.Pixels[Points[i].X + ix, Points[i].Y + iy] := cl;
+
+  LastPolyline := Copy(Points);
+  lbl3.Caption := 'Timer: Направление=' + Timer1.Tag.ToString;
+end;
+
 procedure TForm1.FormCreate(Sender: TObject);
 begin
   KeyPreview := True;
@@ -167,6 +228,11 @@ begin
 
   // Настройка движущейся картинки im2 (изначально скрыта)
   im2.Visible := False;
+
+  Timer1.Enabled := False;
+  Timer1.Tag := 0;
+  Timer1.Interval := 20;
+  btnTimer.Caption := 'Пуск (Timer)';
 
   Shape1.OnMouseDown := ShapeMouseDown;
   Shape1.OnMouseMove := ShapeMouseMove;
@@ -704,14 +770,75 @@ end;
 procedure TForm1.btnStopClick(Sender: TObject);
 begin
   FRunning := False;
+  Timer1.Enabled := False;
   Form1.Canvas.Pen.Mode := pmCopy;
   btnStart.Caption := 'Пуск (Закраска)';
   btnXor.Caption := 'Пуск (XOR)';
   btnImage.Caption := 'Пуск (Image)';
   btnMoveImage.Caption := 'Движение Image';
+  btnTimer.Caption := 'Пуск (Timer)';
   im1.Visible := False;
   im2.Visible := False;
   lbl3.Caption := 'Анимация остановлена';
+end;
+
+procedure TForm1.btnTimerClick(Sender: TObject);
+var
+  i, ix, iy: Integer;
+begin
+  if Timer1.Enabled then
+  begin
+    btnStopClick(Sender);
+    Exit;
+  end;
+
+  if FRunning then
+    btnStopClick(Sender);
+
+  im1.Visible := False;
+  im2.Visible := False;
+
+  if Length(Points) < 2 then
+  begin
+    if Length(LastPolyline) >= 2 then
+      Points := Copy(LastPolyline)
+    else
+    begin
+      SetLength(Points, 4);
+      Points[0] := Point(Panel1.Width + 30, 80);
+      Points[1] := Point(Panel1.Width + 80, 140);
+      Points[2] := Point(Panel1.Width + 140, 60);
+      Points[3] := Point(Panel1.Width + 190, 120);
+    end;
+  end;
+
+  rect.Left := Panel1.Width;
+  rect.Top := 0;
+  rect.Right := ClientWidth;
+  rect.Bottom := ClientHeight;
+
+  // Очищаем и рисуем начальное состояние полилинии
+  Form1.Canvas.Pen.Mode := pmCopy;
+  Form1.Canvas.Brush.Style := bsSolid;
+  Form1.Canvas.Brush.Color := clCream;
+  Form1.Canvas.FillRect(rect);
+
+  Form1.Canvas.Pen.Color := cl;
+  Form1.Canvas.Pen.Width := 4;
+  Form1.Canvas.Polyline(Points);
+
+  for i := 0 to High(Points) do
+    for ix := 0 to 9 do
+      for iy := 0 to 9 do
+        Form1.Canvas.Pixels[Points[i].X + ix, Points[i].Y + iy] := cl;
+
+  LastPolyline := Copy(Points);
+
+  Timer1.Tag := 0; // 0 = вправо, 1 = влево
+  Timer1.Interval := 20;
+  Timer1.Enabled := True;
+  btnTimer.Caption := 'Стоп (Timer)';
+  lbl3.Caption := 'Timer: запущен';
 end;
 
 // Движение мыши
@@ -937,7 +1064,7 @@ var
   i, ix, iy: Integer;
   NewPoints: TArray<TPoint>;
 begin
-  if (cmb1.ItemIndex = 2) and PolylineFinished and (Length(LastPolyline) > 1) then
+  if (cmb1.ItemIndex = 2) and PolylineFinished and (Length(LastPolyline) > 1) and not FRunning and not Timer1.Enabled then
   begin
     StepX := 0;
     StepY := 0;
@@ -982,6 +1109,12 @@ begin
     lbl3.Caption := 'Сдвиг на dx: ' + StepX.ToString + ', dy: ' + StepY.ToString;
     Key := 0;
   end;
+end;
+
+procedure TForm1.FormKeyPress(Sender: TObject; var Key: Char);
+begin
+  if (Key = ^Q) or (Key = #17) then
+    Application.Terminate;
 end;
 
 end.

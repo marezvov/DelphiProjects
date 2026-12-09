@@ -1,0 +1,318 @@
+﻿unit Unit1;
+
+interface
+
+uses
+  Winapi.Windows, Winapi.Messages, System.SysUtils, System.Variants, System.Classes,
+  System.Types, System.Math, Vcl.Graphics, Vcl.Controls, Vcl.Forms, Vcl.Dialogs,
+  Vcl.StdCtrls, Vcl.ExtCtrls;
+
+type
+  TForm1 = class(TForm)
+    Panel1: TPanel;
+    btn1: TButton;
+    btnclear: TButton;
+    cmbTypeFunction: TComboBox;
+    lblColor: TLabel;
+    edtColor: TEdit;
+    lblX1: TLabel;
+    edtX1: TEdit;
+    lblX2: TLabel;
+    edtX2: TEdit;
+    lblY1: TLabel;
+    edtY1: TEdit;
+    lblY2: TLabel;
+    edtY2: TEdit;
+    procedure FormCreate(Sender: TObject);
+    procedure FormPaint(Sender: TObject);
+    procedure FormResize(Sender: TObject);
+    procedure btn1Click(Sender: TObject);
+    procedure btnclearClick(Sender: TObject);
+  private
+    { Private declarations }
+  public
+    { Public declarations }
+  end;
+
+var
+  Form1: TForm1;
+  w, h: Integer;
+  ll: Integer = 80; // отступ слева
+  lr: Integer = 10; // отступ справа
+  lt: Integer = 10; // отступ сверху
+  lb: Integer = 50; // отступ снизу
+  x1: Real = -10;
+  x2: Real = 10;
+  y1: Real = -10;
+  y2: Real = 10;
+  dx: Real;
+  mx, my: Real;
+  np: Integer = 1000;
+  re: TRect;
+  IsGraphDrawn: Boolean = False;
+
+procedure ClearPlotArea;
+procedure risgr;
+function f(x: Real): Real;
+function IsDefined(x: Real): Boolean;
+
+implementation
+
+{$R *.dfm}
+
+function ParseFloatSafe(const S: string; DefaultVal: Real): Real;
+var
+  Normalized: string;
+  FS: TFormatSettings;
+begin
+  FS := TFormatSettings.Create;
+  FS.DecimalSeparator := '.';
+  Normalized := StringReplace(Trim(S), ',', '.', [rfReplaceAll]);
+  Result := StrToFloatDef(Normalized, DefaultVal, FS);
+end;
+
+function IsDefined(x: Real): Boolean;
+begin
+  case Form1.cmbTypeFunction.ItemIndex of
+    3: Result := Abs(Cos(x)) > 1e-5; // tg(x)
+    4: Result := x > 0;              // ln(x)
+    6: Result := Abs(x) > 1e-5;      // sin(x)/x
+  else
+    Result := True;
+  end;
+end;
+
+function f(x: Real): Real;
+begin
+  case Form1.cmbTypeFunction.ItemIndex of
+    0: Result := 3 * x * x + 7 * x - 1; // парабола
+    1: Result := Sin(x);                 // sin(x)
+    2: Result := Cos(x);                 // cos(x)
+    3: Result := Tan(x);                 // tg(x)
+    4: Result := Ln(x);                  // ln(x)
+    5: Result := Exp(x);                 // e**x
+    6: Result := Sin(x) / x;             // sin(x)/x
+  else
+    Result := 3 * x * x + 7 * x - 13;
+  end;
+end;
+
+procedure ClearPlotArea;
+begin
+  re := Rect(0, 0, Form1.ClientWidth - Form1.Panel1.Width, Form1.ClientHeight);
+  Form1.Canvas.Brush.Style := bsSolid;
+  Form1.Canvas.Brush.Color := Form1.Color;
+  Form1.Canvas.FillRect(re);
+end;
+
+procedure DrawAxes;
+var
+  i, px, py, x0, y0: Integer;
+begin
+  with Form1.Canvas do
+  begin
+    // 1. Внешняя рамка области построения
+    Pen.Style := psSolid;
+    Pen.Width := 1;
+    Pen.Color := clSilver;
+    Brush.Style := bsClear;
+    Rectangle(ll, lt, ll + w + 1, lt + h + 1);
+
+    // 2. Линии сетки на четвертях (1/4, 2/4 и 3/4)
+    Pen.Style := psDot;
+    Pen.Width := 1;
+    Pen.Color := clSilver;
+
+    for i := 1 to 3 do
+    begin
+      px := ll + Round(w * i / 4);
+      MoveTo(px, lt);
+      LineTo(px, lt + h);
+
+      py := lt + Round(h * i / 4);
+      MoveTo(ll, py);
+      LineTo(ll + w, py);
+    end;
+
+    // 3. Главные оси абсцисс (X) и ординат (Y) — более жирные
+    Pen.Style := psSolid;
+    Pen.Width := 2;
+    Pen.Color := clBlack;
+
+    // Ось ординат Y (x = 0)
+    if (x1 <= 0) and (x2 >= 0) then
+    begin
+      x0 := ll + Round((0 - x1) * mx);
+      MoveTo(x0, lt);
+      LineTo(x0, lt + h);
+    end;
+
+    // Ось абсцисс X (y = 0)
+    if (y1 <= 0) and (y2 >= 0) then
+    begin
+      y0 := lt + h - Round((0 - y1) * my);
+      MoveTo(ll, y0);
+      LineTo(ll + w, y0);
+    end;
+  end;
+end;
+
+procedure risgr;
+var
+  i: Integer;
+  x, y, prevX, prevY, boundY, edgeX: Real;
+  sColor: string;
+  px, py: Integer;
+  penDown, prevValid: Boolean;
+begin
+  if Form1.cmbTypeFunction.ItemIndex = -1 then
+    Exit;
+
+  x1 := ParseFloatSafe(Form1.edtX1.Text, -10);
+  x2 := ParseFloatSafe(Form1.edtX2.Text, 10);
+  y1 := ParseFloatSafe(Form1.edtY1.Text, -10);
+  y2 := ParseFloatSafe(Form1.edtY2.Text, 10);
+
+  if (x1 >= x2) or (y1 >= y2) then
+  begin
+    IsGraphDrawn := False;
+    ShowMessage('Некорректные границы: должно быть X1 < X2 и Y1 < Y2!');
+    Exit;
+  end;
+
+  w := Form1.ClientWidth - Form1.Panel1.Width - ll - lr;
+  h := Form1.ClientHeight - lt - lb;
+
+  if (w <= 10) or (h <= 10) then
+    Exit;
+
+  ClearPlotArea;
+
+  dx := (x2 - x1) / (np - 1);
+  mx := w / (x2 - x1);
+  my := h / (y2 - y1);
+
+  DrawAxes;
+
+  with Form1.Canvas do
+  begin
+    Pen.Style := psSolid;
+    Pen.Width := 3;
+    sColor := Trim(Form1.edtColor.Text);
+    if (sColor <> '') and (sColor <> '$') then
+      sColor := '$' + sColor;
+    Pen.Color := StrToIntDef(sColor, $000000);
+
+    prevX := x1;
+    prevY := 0;
+    prevValid := False;
+    penDown := False;
+
+    // Целочисленный цикл гарантирует точное попадание в обе крайние точки x1 и x2
+    for i := 0 to np - 1 do
+    begin
+      x := x1 + i * dx;
+
+      if not IsDefined(x) then
+      begin
+        penDown := False;
+        prevValid := False;
+        prevX := x;
+        Continue;
+      end;
+
+      y := f(x);
+
+      // Обработка разрыва на асимптоте
+      if prevValid and (Abs(y - prevY) > (y2 - y1)) then
+      begin
+        if penDown then
+        begin
+          if prevY > 0 then boundY := y2 else boundY := y1;
+          edgeX := (prevX + x) / 2;
+          LineTo(ll + Round((edgeX - x1) * mx), lt + h - Round((boundY - y1) * my));
+        end;
+        penDown := False;
+        prevValid := False;
+      end;
+
+      // Если y вне диапазона [y1; y2] — доводим до границы и поднимаем перо
+      if (y < y1) or (y > y2) then
+      begin
+        if penDown and prevValid and (Abs(y - prevY) > 1e-9) then
+        begin
+          if y > y2 then boundY := y2 else boundY := y1;
+          edgeX := prevX + (boundY - prevY) * (x - prevX) / (y - prevY);
+          LineTo(ll + Round((edgeX - x1) * mx), lt + h - Round((boundY - y1) * my));
+        end;
+        penDown := False;
+      end
+      else
+      begin
+        px := ll + Round((x - x1) * mx);
+        py := lt + h - Round((y - y1) * my);
+
+        if not penDown then
+        begin
+          if prevValid and ((prevY < y1) or (prevY > y2)) and (Abs(y - prevY) > 1e-9) then
+          begin
+            if prevY > y2 then boundY := y2 else boundY := y1;
+            edgeX := prevX + (boundY - prevY) * (x - prevX) / (y - prevY);
+            MoveTo(ll + Round((edgeX - x1) * mx), lt + h - Round((boundY - y1) * my));
+            LineTo(px, py);
+          end
+          else
+            MoveTo(px, py);
+
+          penDown := True;
+        end
+        else
+          LineTo(px, py);
+      end;
+
+      prevX := x;
+      prevY := y;
+      prevValid := True;
+    end;
+  end;
+end;
+
+procedure TForm1.FormCreate(Sender: TObject);
+begin
+  DoubleBuffered := True;
+  cmbTypeFunction.ItemIndex := 0;
+  edtX1.Text := '-10';
+  edtX2.Text := '10';
+  edtY1.Text := '-10';
+  edtY2.Text := '10';
+end;
+
+procedure TForm1.FormPaint(Sender: TObject);
+begin
+  if IsGraphDrawn then
+    risgr
+  else
+    ClearPlotArea;
+end;
+
+procedure TForm1.FormResize(Sender: TObject);
+begin
+  Invalidate;
+end;
+
+// Построить
+procedure TForm1.btn1Click(Sender: TObject);
+begin
+  IsGraphDrawn := True;
+  Invalidate;
+end;
+
+// Очистить
+procedure TForm1.btnclearClick(Sender: TObject);
+begin
+  IsGraphDrawn := False;
+  Invalidate;
+end;
+
+end.
+

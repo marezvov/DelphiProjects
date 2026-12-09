@@ -14,10 +14,14 @@ object Form1: TForm1
   OnClose = FormClose
   OnCreate = FormCreate
   OnKeyDown = FormKeyDown
+  OnKeyPress = FormKeyPress
   OnMouseDown = FormMouseDown
   OnMouseMove = FormMouseMove
   OnMouseUp = FormMouseUp
   OnResize = FormResize
+  DesignSize = (
+    650
+    450)
   TextHeight = 15
   object lbl2: TLabel
     Left = 160
@@ -75,6 +79,7 @@ object Form1: TForm1
     Align = alLeft
     BevelOuter = bvNone
     TabOrder = 0
+    ExplicitHeight = 418
     object Label1: TLabel
       Left = 0
       Top = 0
@@ -91,6 +96,20 @@ object Form1: TForm1
       ParentFont = False
       Layout = tlCenter
       ExplicitWidth = 96
+    end
+    object lbl3: TLabel
+      Left = 10
+      Top = 248
+      Width = 120
+      Height = 55
+      AutoSize = False
+      Font.Charset = DEFAULT_CHARSET
+      Font.Color = clWindowText
+      Font.Height = -11
+      Font.Name = 'Segoe UI'
+      Font.Style = []
+      ParentFont = False
+      WordWrap = True
     end
     object cmb1: TComboBox
       Left = 10
@@ -205,19 +224,21 @@ object Form1: TForm1
       TabOrder = 6
       OnClick = btnStopClick
     end
-    object lbl3: TLabel
+    object btnTimer: TButton
       Left = 10
-      Top = 216
+      Top = 217
       Width = 120
-      Height = 55
-      AutoSize = False
-      Font.Charset = DEFAULT_CHARSET
-      Font.Color = clWindowText
-      Font.Height = -11
-      Font.Name = 'Segoe UI'
-      Font.Style = []
-      ParentFont = False
-      WordWrap = True
+      Height = 25
+      Caption = 'Timer'
+      TabOrder = 7
+      OnClick = btnTimerClick
     end
+  end
+  object Timer1: TTimer
+    Enabled = False
+    Interval = 20
+    OnTimer = Timer1Timer
+    Left = 56
+    Top = 288
   end
 end
